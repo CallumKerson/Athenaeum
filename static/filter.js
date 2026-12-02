@@ -123,7 +123,10 @@
     )
       return false;
     if (state.genre && !text(row, "genres").split(" ").includes(state.genre)) return false;
-    if (state.length && !lengths[state.length](number(row, "minutes"))) return false;
+    // The URL is checked against the page's options, but a length the page
+    // offers and this script lacks must still not throw.
+    const fits = Object.hasOwn(lengths, state.length) ? lengths[state.length] : null;
+    if (fits && !fits(number(row, "minutes"))) return false;
     return true;
   }
 
@@ -142,8 +145,11 @@
 
     // Only reorder when the order changes; filtering just hides rows.
     if (state.sort !== sortedBy) {
+      // As with lengths, fall back to the page's order for a sort this
+      // script lacks.
+      const compare = Object.hasOwn(sorts, state.sort) ? sorts[state.sort] : sorts[""];
       const sorted = rows.slice().sort(function (a, b) {
-        return sorts[state.sort](a, b) || number(a, "order") - number(b, "order");
+        return compare(a, b) || number(a, "order") - number(b, "order");
       });
       for (const row of sorted) list.appendChild(row);
       sortedBy = state.sort;
