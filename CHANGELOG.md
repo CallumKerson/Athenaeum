@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.5.0](https://github.com/CallumKerson/Athenaeum/compare/v2.4.1...v2.5.0) (2026-12-12)
+
+
+### Features
+
+* read the date a book was added from its metadata ([#345](https://github.com/CallumKerson/Athenaeum/issues/345)) ([4eff999](https://github.com/CallumKerson/Athenaeum/commit/4eff999ddd16b473437a2540fcc1b8f60a2e6d8c))
+
+
+### Bug Fixes
+
+* guard the filter script's sort and length lookups ([#355](https://github.com/CallumKerson/Athenaeum/issues/355)) ([4448bdb](https://github.com/CallumKerson/Athenaeum/commit/4448bdb67d9e8e9dd605db0dd8ecb9f116692b6f))
+
 ## [2.4.1](https://github.com/CallumKerson/Athenaeum/compare/v2.4.0...v2.4.1) (2026-11-17)
 
 
