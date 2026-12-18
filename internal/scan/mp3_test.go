@@ -131,7 +131,7 @@ func TestLibrarySkipsMP3NamedPipe(t *testing.T) {
 	writeMP3Book(t, root, "Pipe")
 	pipe := filepath.Join(root, "Pipe.mp3")
 	require.NoError(t, os.Remove(pipe))
-	//nolint:gosec,noctx // The FIFO path is created in the test's temporary directory.
+	//nolint:noctx // The test creates the FIFO synchronously in its temporary directory.
 	require.NoError(t, exec.Command(mkfifo, pipe).Run())
 	t.Setenv("PATH", t.TempDir())
 

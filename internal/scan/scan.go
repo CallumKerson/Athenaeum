@@ -25,9 +25,11 @@ type audioFormat struct {
 	readDuration func(path string, size int64) (time.Duration, error)
 }
 
+const mp3Extension = ".mp3"
+
 var audioFormats = map[string]audioFormat{
-	".m4b": {mimeType: "audio/mp4a-latm", readDuration: readM4BDuration},
-	".mp3": {mimeType: "audio/mpeg", readDuration: readMP3Duration},
+	".m4b":       {mimeType: "audio/mp4a-latm", readDuration: readM4BDuration},
+	mp3Extension: {mimeType: "audio/mpeg", readDuration: readMP3Duration},
 }
 
 // errNoDuration marks an m4b without a movie header, usually a truncated or
@@ -142,7 +144,7 @@ func readAudiobook(
 		return book, err
 	}
 	// Opening a named pipe can block ffprobe while it waits for a writer.
-	if filepath.Ext(audioPath) == ".mp3" && !info.Mode().IsRegular() {
+	if filepath.Ext(audioPath) == mp3Extension && !info.Mode().IsRegular() {
 		return book, errNonRegularMP3
 	}
 
