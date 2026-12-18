@@ -17,7 +17,7 @@ const (
 	appName = "athenaeum"
 	// configName is the config file inside the XDG config directory.
 	configName = "athenaeum.toml"
-	// cacheName holds the m4b durations learned by previous builds.
+	// Keep the original name so existing builds retain their cached durations.
 	cacheName = "m4b.json"
 	// legacyConfigPath is checked only so an existing install gets told where its
 	// config moved to. Delete once the migration is old news.

@@ -70,8 +70,8 @@ func NewBuildCommand() *cobra.Command {
 	cmd.Flags().StringVar(&flags.mediaRoot, "media-root", "", "directory holding the audiobook library")
 	cmd.Flags().StringVarP(&flags.siteRoot, "out", "o", "", "directory to write the generated site to")
 	cmd.Flags().StringVar(&flags.host, "host", "", "external base URL the site is served from")
-	cmd.Flags().StringVar(&flags.cachePath, "cache", "", "path to the m4b duration cache")
-	cmd.Flags().BoolVar(&flags.noCache, "no-cache", false, "re-read every m4b instead of using the cache")
+	cmd.Flags().StringVar(&flags.cachePath, "cache", "", "path to the audiobook duration cache")
+	cmd.Flags().BoolVar(&flags.noCache, "no-cache", false, "re-read durations and covers instead of using the cache")
 	cmd.Flags().BoolVar(&flags.noSweep, "no-sweep", false, "keep files from previous builds that are now stale")
 	cmd.Flags().BoolVar(&flags.allowEmpty, "allow-empty", false, "build even when the media root holds no audiobooks")
 	cmd.Flags().BoolVarP(&flags.verbose, "verbose", "v", false, "log every file written")
@@ -195,7 +195,7 @@ func resolveConfig(flags *buildFlags, out io.Writer) (*BuildConfig, error) {
 // scanLibrary walks the media root, returning the cache alongside the books so
 // the caller can report how much of the scan the cache saved.
 //
-// Cache problems are never fatal: the worst case is re-reading every m4b.
+// Cache problems are never fatal: the worst case is re-reading every duration.
 func scanLibrary(
 	cfg *BuildConfig,
 	flags *buildFlags,
@@ -210,7 +210,7 @@ func scanLibrary(
 	if !flags.noCache {
 		loaded, err := scan.LoadCache(cachePath)
 		if err != nil {
-			logger.Warn("could not read cache, re-reading every m4b", "path", cachePath, "error", err)
+			logger.Warn("could not read cache, re-reading every duration", "path", cachePath, "error", err)
 		}
 		cache = loaded
 	}

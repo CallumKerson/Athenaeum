@@ -8,19 +8,18 @@ import (
 	"github.com/CallumKerson/Athenaeum/internal/fsutil"
 )
 
-// Entry records what we learned from opening an .m4b file. Only the duration is
-// expensive to obtain: it requires parsing the file's moov box. Size and modTime
-// are stored purely to decide whether the duration is still valid.
+// Entry stores an audio file's duration. Size and ModTime identify whether the
+// duration is still valid.
 type Entry struct {
 	Size     int64         `json:"size"`
 	ModTime  time.Time     `json:"modTime"`
 	Duration time.Duration `json:"duration"`
 }
 
-// Cache maps a media-root-relative .m4b path to its last known Entry.
+// Cache maps a media-root-relative audio path to its last known Entry.
 //
 // Deliberately narrow: the .toml metadata is never cached, because editing a
-// description does not change the .m4b's mtime. Caching whole audiobooks would
+// description does not change the audio file's mtime. Caching whole audiobooks would
 // silently ignore metadata edits.
 type Cache struct {
 	entries map[string]Entry
@@ -33,7 +32,7 @@ func NewCache() *Cache {
 }
 
 // LoadCache reads a cache file. A missing or unreadable cache is not an error:
-// it just means every .m4b gets re-parsed this run.
+// it just means every duration gets read this run.
 func LoadCache(path string) (*Cache, error) {
 	cache := NewCache()
 	contents, err := os.ReadFile(path)

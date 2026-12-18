@@ -1,5 +1,5 @@
-// Command athenaeum generates a podcast feed site from a library of .m4b
-// audiobooks. The generated tree is static: serve it with any web server.
+// Command athenaeum generates a static podcast feed site from a library of
+// audiobooks.
 package main
 
 import (

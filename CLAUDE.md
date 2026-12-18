@@ -23,14 +23,15 @@ Linters are also wired to git hooks through `.config/hk.pkl`: fast formatters on
 ## Architecture Overview
 
 Athenaeum is a static site generator.
-`athenaeum build` scans a library of `.m4b` audiobooks and writes a tree of podcast feeds, which any web server can serve.
+`athenaeum build` scans a library of `.m4b` and `.mp3` audiobooks and writes a tree of podcast feeds, which any web server can serve.
 There is no server process, no database and no request path.
 
 ### Packages
 
 - `pkg/audiobooks` - The `Audiobook` entity, the `Genre` enum and description formatting
-- `internal/scan` - Walks the media root, reads `.toml` metadata and `.m4b` durations, with a duration cache.
-  A book's `Added` time comes from its `.toml`, normalised to UTC (local datetimes and dates are read as UTC), falling back to the `.m4b`'s mtime when the key is missing or names no date, which is logged rather than skipping the book; nothing renders it yet, so it does not affect feed or HTML output
+- `internal/scan` - Walks the media root, reads `.toml` metadata and caches audio durations.
+  It parses the M4B movie header and counts MP3 audio frames to determine duration.
+  A book's `Added` time comes from its `.toml`, normalised to UTC (local datetimes and dates are read as UTC), falling back to the audio file's mtime when the key is missing or names no date, which is logged rather than skipping the book; nothing renders it yet, so it does not affect feed or HTML output
 - `internal/cover` - Makes the square JPEG thumbnails the HTML pages show, with a cache of thumbnails keyed by each cover's path, size and mtime
 - `internal/feed` - Renders a list of audiobooks as an iTunes-compatible RSS 2.0 feed
 - `internal/site` - Decides which feeds and pages exist at which paths (`plan.go`), builds the browsable HTML pages from that plan (`html.go`) and writes the tree (`build.go`)
@@ -40,7 +41,7 @@ There is no server process, no database and no request path.
 
 ### Data Flow
 
-1. `scan.Library` walks the media root for `.m4b` + `.toml` file pairs
+1. `scan.Library` walks the media root for `.m4b` or `.mp3` files with matching `.toml` sidecars
 2. `site.Plan` returns the main feed and a section each for authors, narrators, genres and tags.
    Every name in a section carries its feed paths, the feed path pages link to, and the slug of its HTML page.
    Colliding slugs get `-2`, `-3` in the section's sort order: authors, narrators and tags by normalised name (lowercase, whitespace removed), so `Ann-Leckie` keeps `ann-leckie` and `Ann Leckie` gets `ann-leckie-2`; genres in `Genre` enum order.
@@ -71,7 +72,7 @@ There is no server process, no database and no request path.
   `~/Library/...` on macOS and ignores `XDG_CONFIG_HOME`)
 - Duration cache at `~/.cache/athenaeum/m4b.json`, and cover thumbnails beside it in `~/.cache/athenaeum/covers/`; `--no-cache` skips both
 - Required: `Host` (external URL), `Media.Root` (library path) and `Site.Root` (output path)
-- Audiobook layout: `$MEDIA_ROOT/Author/Audiobook/Audiobook.m4b` + `Audiobook.toml`
+- Audiobook layout: `$MEDIA_ROOT/Author/Audiobook/Audiobook.m4b` or `Audiobook.mp3`, alongside `Audiobook.toml`
 
 ### Testing
 
