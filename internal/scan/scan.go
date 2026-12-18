@@ -1,10 +1,11 @@
-// Package scan walks a media root and turns the `.m4b` + `.toml` file pairs it
-// finds into audiobooks.
+// Package scan walks a media root and turns audio files with matching TOML
+// metadata into audiobooks.
 package scan
 
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -19,9 +20,15 @@ import (
 	"github.com/CallumKerson/Athenaeum/pkg/audiobooks"
 )
 
-// Every book in the library is an MPEG-4 audio file, so the type is constant
-// rather than sniffed.
-const mimeType = "audio/mp4a-latm"
+type audioFormat struct {
+	mimeType     string
+	readDuration func(path string, size int64) (time.Duration, error)
+}
+
+var audioFormats = map[string]audioFormat{
+	".m4b": {mimeType: "audio/mp4a-latm", readDuration: readM4BDuration},
+	".mp3": {mimeType: "audio/mpeg", readDuration: readMP3Duration},
+}
 
 // errNoDuration marks an m4b without a movie header, usually a truncated or
 // still-downloading file. Publishing it would hand subscribers a broken episode,
@@ -34,7 +41,7 @@ var coverExtensions = []string{".jpg", ".jpeg", ".png"}
 // Library walks mediaRoot and returns every audiobook under it, sorted by
 // release date then title.
 //
-// An audiobook is an `.m4b` file with a sibling `.toml` of the same base name.
+// An audiobook is an `.m4b` or `.mp3` file with a sibling `.toml` of the same base name.
 // A file missing its companion, or one that cannot be parsed, is logged and
 // skipped: one malformed book should not take the whole library offline.
 //
@@ -57,13 +64,15 @@ func Library(mediaRoot string, cache *Cache, logger *slog.Logger) ([]audiobooks.
 			}
 			return nil
 		}
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".m4b" {
+		ext := filepath.Ext(entry.Name())
+		format, supported := audioFormats[ext]
+		if entry.IsDir() || !supported {
 			return nil
 		}
 
-		tomlPath := strings.TrimSuffix(path, filepath.Ext(path)) + ".toml"
+		tomlPath := strings.TrimSuffix(path, ext) + ".toml"
 		if _, statErr := os.Stat(tomlPath); statErr != nil {
-			logger.Warn("audiobook has no .toml metadata file, skipping", "m4b", path)
+			logger.Warn("audiobook has no .toml metadata file, skipping", "path", path)
 			return nil
 		}
 
@@ -73,15 +82,20 @@ func Library(mediaRoot string, cache *Cache, logger *slog.Logger) ([]audiobooks.
 		// from there in every enclosure URL and GUID.
 		relPath, relErr := filepath.Rel(mediaRoot, path)
 		if relErr != nil {
-			logger.Warn("audiobook is not under the media root, skipping", "m4b", path, "error", relErr)
+			logger.Warn("audiobook is not under the media root, skipping", "path", path, "error", relErr)
 			return nil
 		}
 		relPath = "/" + filepath.ToSlash(relPath)
 		seen[relPath] = true
 
-		book, bookErr := readAudiobook(path, tomlPath, relPath, cache, logger)
+		book, bookErr := readAudiobook(path, tomlPath, relPath, format, cache, logger)
 		if bookErr != nil {
-			logger.Warn("could not read audiobook, skipping", "m4b", path, "error", bookErr)
+			// An unavailable tool affects the whole library. Keep the previous
+			// site intact so a rebuild cannot silently remove MP3 episodes.
+			if errors.Is(bookErr, errFFprobeUnavailable) {
+				return fmt.Errorf("read audiobook %q: %w", path, bookErr)
+			}
+			logger.Warn("could not read audiobook, skipping", "path", path, "error", bookErr)
 			return nil
 		}
 		books = append(books, book)
@@ -99,7 +113,12 @@ func Library(mediaRoot string, cache *Cache, logger *slog.Logger) ([]audiobooks.
 // readAudiobook fills an audiobook from its metadata file, then overwrites the
 // fields derived from the media file itself. The TOML is parsed first so that
 // hand-written values can never shadow the real duration or file size.
-func readAudiobook(m4bPath, tomlPath, relPath string, cache *Cache, logger *slog.Logger) (audiobooks.Audiobook, error) {
+func readAudiobook(
+	audioPath, tomlPath, relPath string,
+	format audioFormat,
+	cache *Cache,
+	logger *slog.Logger,
+) (audiobooks.Audiobook, error) {
 	// Added shadows the book's own field so that any TOML value decodes, and
 	// addedTime decides what it means: a bad Added must cost only the date,
 	// never the whole book.
@@ -118,7 +137,7 @@ func readAudiobook(m4bPath, tomlPath, relPath string, cache *Cache, logger *slog
 	}
 	book := metadata.Audiobook
 
-	info, err := os.Stat(m4bPath)
+	info, err := os.Stat(audioPath)
 	if err != nil {
 		return book, err
 	}
@@ -127,7 +146,7 @@ func readAudiobook(m4bPath, tomlPath, relPath string, cache *Cache, logger *slog
 	// Caches written before errNoDuration existed can hold a zero for a broken
 	// file, which would otherwise stay published until the file changed.
 	if !cached || duration == 0 {
-		if duration, err = readDuration(m4bPath, info.Size()); err != nil {
+		if duration, err = format.readDuration(audioPath, info.Size()); err != nil {
 			return book, err
 		}
 		cache.Store(relPath, info.Size(), info.ModTime(), duration)
@@ -136,7 +155,7 @@ func readAudiobook(m4bPath, tomlPath, relPath string, cache *Cache, logger *slog
 	book.Path = relPath
 	book.FileSize = uint64(info.Size()) //nolint:gosec // file sizes are never negative
 	book.Duration = duration
-	book.MIMEType = mimeType
+	book.MIMEType = format.mimeType
 	// The metadata's Added is the record to trust: re-imports and retags reset
 	// the file's mtime. The mtime is only a fallback for books without a usable
 	// Added, so that every scanned book has an added time.
@@ -151,7 +170,7 @@ func readAudiobook(m4bPath, tomlPath, relPath string, cache *Cache, logger *slog
 	book.Added = added
 	// The cover sits beside the book, so its path is the book's with the
 	// extension swapped — derived from relPath so it cannot disagree with it.
-	if coverPath := findCover(m4bPath); coverPath != "" {
+	if coverPath := findCover(audioPath); coverPath != "" {
 		book.ImagePath = strings.TrimSuffix(relPath, filepath.Ext(relPath)) + filepath.Ext(coverPath)
 	}
 
@@ -175,9 +194,7 @@ func addedTime(value any) (time.Time, bool) {
 	}
 }
 
-// readDuration parses the file's moov box. This is the only expensive part of
-// scanning a book, and the only reason the cache exists.
-func readDuration(m4bPath string, size int64) (time.Duration, error) {
+func readM4BDuration(m4bPath string, size int64) (time.Duration, error) {
 	file, err := os.Open(m4bPath)
 	if err != nil {
 		return 0, err
@@ -196,8 +213,8 @@ func readDuration(m4bPath string, size int64) (time.Duration, error) {
 	), nil
 }
 
-func findCover(m4bPath string) string {
-	basePath := strings.TrimSuffix(m4bPath, filepath.Ext(m4bPath))
+func findCover(audioPath string) string {
+	basePath := strings.TrimSuffix(audioPath, filepath.Ext(audioPath))
 	for _, ext := range coverExtensions {
 		coverPath := basePath + ext
 		if _, err := os.Stat(coverPath); err == nil {

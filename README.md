@@ -5,13 +5,13 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/CallumKerson/Athenaeum.svg)](https://pkg.go.dev/github.com/CallumKerson/Athenaeum)
 [![Go Report Card](https://goreportcard.com/badge/github.com/CallumKerson/Athenaeum?style=flat-square)](https://goreportcard.com/report/github.com/CallumKerson/Athenaeum)
 
-Turns a collection of `.m4b` audiobooks into podcast feeds you can subscribe to.
+Turns a collection of `.m4b` and `.mp3` audiobooks into podcast feeds you can subscribe to.
 
 ![Athenaeum](docs/athenaeum.jpg)
 
 ## Basics
 
-`athenaeum build` scans a library of `.m4b` audiobooks and writes a static site of podcast feeds.
+`athenaeum build` scans a library of audiobooks and writes a static site of podcast feeds.
 There is no server and no database — serve the output directory with any web server and re-run the command whenever the library changes.
 
 A config file at `~/.config/athenaeum/athenaeum.toml` tells it where the library
@@ -91,7 +91,8 @@ athenaeum.testserver.net {
 ### Rebuilding
 
 `athenaeum build` is safe to run repeatedly.
-It only writes files whose contents have changed, which keeps modification times — and so the web server's ETags — stable, and it caches the durations it reads out of each `.m4b` so that a rebuild only has to parse newly added books.
+It only writes files whose contents have changed, which keeps modification times — and so the web server's ETags — stable.
+It caches the duration of each audiobook so that a rebuild only has to read durations for new or changed audio files.
 
 Files left over from a previous build are removed.
 Only files a build wrote, which it lists in `.athenaeum-manifest`, are ever removed, so anything else you put in the output directory, such as a `robots.txt`, is left alone.
@@ -109,7 +110,8 @@ The layout of the audiobooks in the root media folder is quite flexible, but the
 $MEDIA_ROOT/Author/Audiobook/Audiobook.m4b
 ```
 
-To detect a `.m4b` audiobook, a corresponding `.toml` file must exist in the same directory and with the same name as the audiobook file.
+Each `.m4b` or `.mp3` audiobook needs a `.toml` file with the same base name in the same directory.
+An optional cover can sit beside both files with the same base name and a `.jpg`, `.jpeg` or `.png` extension.
 This file provides metadata for Athenaeum to use when constructing a podcast feed.
 For example, if `A Wizard of Earthsea.m4b` exists in the media root, then `A Wizard of Earthsea.toml` must exist in the same directory for Athenaeum to discover it and serve it in the podcast feed.
 
@@ -141,7 +143,7 @@ The only required fields are `Title`, `Authors` and `ReleaseDate`.
 
 `Added` is when the book joined the library, as a TOML offset datetime (`2020-09-10T07:27:46+00:00`, or with a space in place of the `T`).
 It is stored in UTC; a local datetime (`2020-09-10T07:27:46`) is read as UTC and a local date (`2020-09-10`) as midnight UTC, so every machine reads the same instant.
-A book without it is treated as added at the `.m4b` file's modification time, which re-imports and retags reset, so recording `Added` is more reliable.
+A book without it is treated as added at the audio file's modification time, which re-imports and retags reset, so recording `Added` is more reliable.
 An `Added` that names no date, such as a quoted string or a bare time, is logged as a warning and treated as missing; the book is still published.
 
 `Series.Sequence` is a book's place in its series.
@@ -176,9 +178,15 @@ Releases before 2.0 were published as a formula, so an install that old has to b
 brew uninstall athenaeum && brew install --cask CallumKerson/tap/athenaeum
 ```
 
-## DRM-Free M4B Audiobooks
+For MP3 libraries, install FFmpeg and make sure `ffprobe` is on the build process's `PATH`.
+On Homebrew, install it with `brew install ffmpeg`.
+Athenaeum invokes it when an MP3 needs its duration read.
+If the tool is unavailable, the build stops before publishing.
+M4B libraries can use Athenaeum on its own.
 
-Athenaeum only works on DRM-free `.m4b` audiobooks, and should only be used for private use of personally purchased
+## DRM-Free Audiobooks
+
+Athenaeum supports DRM-free `.m4b` and `.mp3` audiobooks and should only be used for private use of personally purchased
 audiobooks.
 
 To buy audiobooks that are compatible with Athenaeum, I would recommend [https://libro.fm](https://libro.fm), which can be used internationally.
