@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestReadMP3FrameDurationWithID3Tags(t *testing.T) {
+func TestReadMP3DurationWithID3Tags(t *testing.T) {
 	// ID3v2.4 with a 129-byte tag body and a footer.
 	data := append([]byte{'I', 'D', '3', 4, 0, 0x10, 0, 0, 1, 1}, make([]byte, 129)...)
 	data = append(data, '3', 'D', 'I', 4, 0, 0x10, 0, 0, 1, 1)
@@ -23,12 +23,12 @@ func TestReadMP3FrameDurationWithID3Tags(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "tagged.mp3")
 	require.NoError(t, os.WriteFile(path, data, 0o600))
-	duration, err := readMP3FrameDuration(path, int64(len(data)))
+	duration, err := readMP3Duration(path, int64(len(data)))
 	require.NoError(t, err)
 	assert.Equal(t, 48*time.Millisecond, duration)
 }
 
-func TestReadMP3FrameDurationRejectsBadInput(t *testing.T) {
+func TestReadMP3DurationRejectsBadInput(t *testing.T) {
 	frame := mp3Frame(0xfb, 0x94, 384)
 	for _, testCase := range []struct {
 		name       string
@@ -44,7 +44,7 @@ func TestReadMP3FrameDurationRejectsBadInput(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "invalid.mp3")
 			require.NoError(t, os.WriteFile(path, testCase.data, 0o600))
-			duration, err := readMP3FrameDuration(path, int64(len(testCase.data)))
+			duration, err := readMP3Duration(path, int64(len(testCase.data)))
 			require.ErrorContains(t, err, testCase.diagnostic)
 			assert.Zero(t, duration)
 		})

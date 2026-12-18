@@ -5,7 +5,6 @@ package scan
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -36,6 +35,8 @@ var audioFormats = map[string]audioFormat{
 // still-downloading file. Publishing it would hand subscribers a broken episode,
 // and caching it would keep the zero duration even after the file is fixed.
 var errNoDuration = errors.New("m4b has no readable duration")
+
+var errNonRegularMP3 = errors.New("MP3 input is not a regular file")
 
 // coverExtensions are probed in order; the first that exists wins.
 var coverExtensions = []string{".jpg", ".jpeg", ".png"}
@@ -92,12 +93,6 @@ func Library(mediaRoot string, cache *Cache, logger *slog.Logger) ([]audiobooks.
 
 		book, bookErr := readAudiobook(path, tomlPath, relPath, format, cache, logger)
 		if bookErr != nil {
-			// If ffprobe is unavailable and the frame reader cannot recover
-			// the duration, keep the previous site intact. The file may be a
-			// playable MP3 that the fallback reader cannot handle.
-			if errors.Is(bookErr, errFFprobeUnavailable) {
-				return fmt.Errorf("read audiobook %q: %w", path, bookErr)
-			}
 			logger.Warn("could not read audiobook, skipping", "path", path, "error", bookErr)
 			return nil
 		}
@@ -144,7 +139,7 @@ func readAudiobook(
 	if err != nil {
 		return book, err
 	}
-	// Opening a named pipe can block ffprobe while it waits for a writer.
+	// Opening a named pipe can block the duration reader while it waits for a writer.
 	if filepath.Ext(audioPath) == mp3Extension && !info.Mode().IsRegular() {
 		return book, errNonRegularMP3
 	}

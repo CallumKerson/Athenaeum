@@ -16,9 +16,9 @@ var (
 	errInvalidID3Size      = errors.New("invalid ID3v2 size")
 )
 
-// readMP3FrameDuration counts samples without decoding audio. Frame sizes
+// readMP3Duration counts samples without decoding audio. Frame sizes
 // come from each header so changes in bitrate do not skew the duration.
-func readMP3FrameDuration(path string, size int64) (time.Duration, error) {
+func readMP3Duration(path string, size int64) (time.Duration, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return 0, err
