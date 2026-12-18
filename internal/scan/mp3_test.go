@@ -83,40 +83,58 @@ func TestLibrarySkipsMP3WithUnreadableDuration(t *testing.T) {
 	}
 }
 
-func TestLibraryRequiresFFprobeOnlyWhenProbingMP3(t *testing.T) {
+func TestLibraryReadsMP3WithoutFFprobe(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	books, err := Library(mediaRoot, NewCache(), testLogger())
 	require.NoError(t, err)
 	require.Len(t, books, 2)
 
 	root := t.TempDir()
-	writeMP3Book(t, root, "Book")
-	_, err = Library(root, NewCache(), testLogger())
-	require.ErrorIs(t, err, errFFprobeUnavailable)
-	assert.ErrorContains(t, err, "ffprobe from FFmpeg in PATH")
+	writeFramedMP3Book(t, root, "Book")
+	cache := NewCache()
+	books, err = Library(root, cache, testLogger())
+	require.NoError(t, err)
+	require.Len(t, books, 1)
+	assert.Equal(t, 72*time.Millisecond, books[0].Duration)
+	assert.Equal(t, "audio/mpeg", books[0].MIMEType)
+
+	_, err = Library(root, cache, testLogger())
+	require.NoError(t, err)
+	assert.Equal(t, 1, cache.Hits)
 }
 
-func TestLibraryFailsWhenFFprobeIsBroken(t *testing.T) {
+func TestLibraryReadsMP3WithBrokenFFprobe(t *testing.T) {
 	for _, testCase := range []struct {
-		name       string
-		probe      string
-		diagnostic string
+		name  string
+		probe string
 	}{
-		{"startup failure", "echo 'missing shared library' >&2; exit 127", "missing shared library"},
-		{"signal", "[ \"$1\" = -version ] && exit 0; kill -TERM $$", "signal: terminated"},
+		{"startup failure", "echo 'missing shared library' >&2; exit 127"},
+		{"signal", "[ \"$1\" = -version ] && exit 0; kill -TERM $$"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			root := t.TempDir()
-			writeMP3Book(t, root, "Book")
-			require.NoError(t, copyFile(earthseaM4B, filepath.Join(root, "Good.m4b")))
-			require.NoError(t, os.WriteFile(filepath.Join(root, "Good.toml"), []byte("Title = \"Good\"\n"), 0o600))
+			writeFramedMP3Book(t, root, "Book")
 			writeFFprobeScript(t, testCase.probe)
 
-			_, err := Library(root, NewCache(), testLogger())
-			require.ErrorIs(t, err, errFFprobeUnavailable)
-			assert.ErrorContains(t, err, testCase.diagnostic)
+			books, err := Library(root, NewCache(), testLogger())
+			require.NoError(t, err)
+			require.Len(t, books, 1)
+			assert.Equal(t, 72*time.Millisecond, books[0].Duration)
 		})
 	}
+}
+
+func TestLibraryFailsWhenNeitherMP3ReaderCanGetDuration(t *testing.T) {
+	root := t.TempDir()
+	writeMP3Book(t, root, "Broken")
+	writeFFprobeScript(t, "echo 'missing shared library' >&2; exit 127")
+
+	cache := NewCache()
+	_, err := Library(root, cache, testLogger())
+	require.ErrorIs(t, err, errFFprobeUnavailable)
+	assert.ErrorContains(t, err, "missing shared library")
+	assert.ErrorContains(t, err, "MP3 frame scan failed")
+	assert.Empty(t, cache.entries)
 }
 
 func TestLibrarySkipsMP3NamedPipe(t *testing.T) {
@@ -161,4 +179,19 @@ func writeMP3Book(t *testing.T, root, name string) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, name+".mp3"), []byte("mp3"), 0o600))
 	const metadata = "Title = \"An Audio Book\"\nAdded = 2026-07-25T13:00:00+01:00\n"
 	require.NoError(t, os.WriteFile(filepath.Join(root, name+".toml"), []byte(metadata), 0o600))
+}
+
+func writeFramedMP3Book(t *testing.T, root, name string) {
+	t.Helper()
+	writeMP3Book(t, root, name)
+	// MPEG-1 Layer III, 48 kHz, 128, 192 and 128 kb/s, 1152 samples each.
+	data := append(mp3Frame(0xfb, 0x94, 384), mp3Frame(0xfb, 0xb6, 577)...)
+	data = append(data, mp3Frame(0xfb, 0x94, 384)...)
+	require.NoError(t, os.WriteFile(filepath.Join(root, name+".mp3"), data, 0o600))
+}
+
+func mp3Frame(versionAndLayer, bitrateAndRate byte, size int) []byte {
+	frame := make([]byte, size)
+	copy(frame, []byte{0xff, versionAndLayer, bitrateAndRate, 0})
+	return frame
 }

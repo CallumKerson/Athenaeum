@@ -92,8 +92,9 @@ func Library(mediaRoot string, cache *Cache, logger *slog.Logger) ([]audiobooks.
 
 		book, bookErr := readAudiobook(path, tomlPath, relPath, format, cache, logger)
 		if bookErr != nil {
-			// An unavailable tool affects the whole library. Keep the previous
-			// site intact so a rebuild cannot silently remove MP3 episodes.
+			// If ffprobe is unavailable and the frame reader cannot recover
+			// the duration, keep the previous site intact. The file may be a
+			// playable MP3 that the fallback reader cannot handle.
 			if errors.Is(bookErr, errFFprobeUnavailable) {
 				return fmt.Errorf("read audiobook %q: %w", path, bookErr)
 			}

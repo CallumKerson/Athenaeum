@@ -178,11 +178,11 @@ Releases before 2.0 were published as a formula, so an install that old has to b
 brew uninstall athenaeum && brew install --cask CallumKerson/tap/athenaeum
 ```
 
-For MP3 libraries, install FFmpeg and make sure `ffprobe` is on the build process's `PATH`.
-On Homebrew, install it with `brew install ffmpeg`.
-Athenaeum invokes it when an MP3 needs its duration read.
-If the tool is unavailable, the build stops before publishing.
-M4B libraries can use Athenaeum on its own.
+Athenaeum can build M4B and MP3 libraries on its own.
+It uses `ffprobe` to read uncached MP3 durations when available and counts audio frames when the tool cannot run.
+The fallback handles constant and variable bitrate MP3s with contiguous Layer III frames and common ID3 tags.
+If the fallback cannot read the duration, the build stops before publishing to preserve the existing site.
+Install FFmpeg to probe MP3s the fallback cannot read, for example with `brew install ffmpeg` on Homebrew.
 
 ## DRM-Free Audiobooks
 

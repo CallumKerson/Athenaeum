@@ -9,12 +9,24 @@ import (
 )
 
 var (
-	errFFprobeUnavailable = errors.New("MP3 duration requires a working ffprobe from FFmpeg in PATH")
+	errFFprobeUnavailable = errors.New("ffprobe unavailable")
 	errInvalidMP3Duration = errors.New("ffprobe returned an invalid MP3 duration")
 	errNonRegularMP3      = errors.New("MP3 input is not a regular file")
 )
 
-func readMP3Duration(path string, _ int64) (time.Duration, error) {
+func readMP3Duration(path string, size int64) (time.Duration, error) {
+	duration, probeErr := probeMP3Duration(path)
+	if !errors.Is(probeErr, errFFprobeUnavailable) {
+		return duration, probeErr
+	}
+	duration, err := readMP3FrameDuration(path, size)
+	if err != nil {
+		return 0, fmt.Errorf("%w; MP3 frame scan failed: %w", probeErr, err)
+	}
+	return duration, nil
+}
+
+func probeMP3Duration(path string) (time.Duration, error) {
 	// Force the MP3 demuxer and use the local file protocol even when the
 	// library path is relative and contains characters FFmpeg treats as a URL.
 	//nolint:gosec,noctx // The path is a local-file argument and the scanner is synchronous.
