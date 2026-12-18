@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -20,16 +22,12 @@ func TestLibraryPublishesMP3AndCachesDuration(t *testing.T) {
 	writeMP3Book(t, root, name)
 	require.NoError(t, os.WriteFile(filepath.Join(root, name+".jpg"), nil, 0o600))
 
-	bin := t.TempDir()
-	probe := filepath.Join(bin, "ffprobe")
-	t.Setenv("PATH", bin)
 	// Check that the full path, including the spaces and hash, reaches the tool.
 	t.Setenv("EXPECTED_INPUT", "file:"+filepath.Join(root, name+".mp3"))
-	require.NoError(t, os.WriteFile(probe, []byte(`#!/bin/sh
-for arg do input="$arg"; done
+	probe := writeFFprobeScript(t, `for arg do input="$arg"; done
 [ "$input" = "$EXPECTED_INPUT" ] || exit 1
 printf '125.250000\n'
-`), 0o700))
+`)
 
 	cache := NewCache()
 	books, err := Library(root, cache, testLogger())
@@ -70,10 +68,7 @@ func TestLibrarySkipsMP3WithUnreadableDuration(t *testing.T) {
 			writeMP3Book(t, root, "Broken")
 			require.NoError(t, copyFile(earthseaM4B, filepath.Join(root, "Good.m4b")))
 			require.NoError(t, os.WriteFile(filepath.Join(root, "Good.toml"), []byte("Title = \"Good\"\n"), 0o600))
-			bin := t.TempDir()
-			t.Setenv("PATH", bin)
-			script := "#!/bin/sh\n" + testCase.probe + "\n"
-			require.NoError(t, os.WriteFile(filepath.Join(bin, "ffprobe"), []byte(script), 0o700))
+			writeFFprobeScript(t, "[ \"$1\" = -version ] && exit 0\n"+testCase.probe)
 
 			var log bytes.Buffer
 			cache := NewCache()
@@ -99,6 +94,66 @@ func TestLibraryRequiresFFprobeOnlyWhenProbingMP3(t *testing.T) {
 	_, err = Library(root, NewCache(), testLogger())
 	require.ErrorIs(t, err, errFFprobeUnavailable)
 	assert.ErrorContains(t, err, "ffprobe from FFmpeg in PATH")
+}
+
+func TestLibraryFailsWhenFFprobeIsBroken(t *testing.T) {
+	for _, testCase := range []struct {
+		name       string
+		probe      string
+		diagnostic string
+	}{
+		{"startup failure", "echo 'missing shared library' >&2; exit 127", "missing shared library"},
+		{"signal", "[ \"$1\" = -version ] && exit 0; kill -TERM $$", "signal: terminated"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeMP3Book(t, root, "Book")
+			require.NoError(t, copyFile(earthseaM4B, filepath.Join(root, "Good.m4b")))
+			require.NoError(t, os.WriteFile(filepath.Join(root, "Good.toml"), []byte("Title = \"Good\"\n"), 0o600))
+			writeFFprobeScript(t, testCase.probe)
+
+			_, err := Library(root, NewCache(), testLogger())
+			require.ErrorIs(t, err, errFFprobeUnavailable)
+			assert.ErrorContains(t, err, testCase.diagnostic)
+		})
+	}
+}
+
+func TestLibrarySkipsMP3NamedPipe(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires a filesystem FIFO")
+	}
+	mkfifo, err := exec.LookPath("mkfifo")
+	if err != nil {
+		t.Skip("requires mkfifo")
+	}
+	root := t.TempDir()
+	writeMP3Book(t, root, "Pipe")
+	pipe := filepath.Join(root, "Pipe.mp3")
+	require.NoError(t, os.Remove(pipe))
+	//nolint:gosec,noctx // The FIFO path is created in the test's temporary directory.
+	require.NoError(t, exec.Command(mkfifo, pipe).Run())
+	t.Setenv("PATH", t.TempDir())
+
+	var log bytes.Buffer
+	cache := NewCache()
+	books, err := Library(root, cache, slog.New(slog.NewTextHandler(&log, nil)))
+	require.NoError(t, err)
+	assert.Empty(t, books)
+	assert.Zero(t, cache.Misses)
+	assert.Contains(t, log.String(), "MP3 input is not a regular file")
+}
+
+func writeFFprobeScript(t *testing.T, body string) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake ffprobe requires a POSIX shell executable")
+	}
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	probe := filepath.Join(bin, "ffprobe")
+	require.NoError(t, os.WriteFile(probe, []byte("#!/bin/sh\n"+body+"\n"), 0o700))
+	return probe
 }
 
 func writeMP3Book(t *testing.T, root, name string) {

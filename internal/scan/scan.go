@@ -141,6 +141,10 @@ func readAudiobook(
 	if err != nil {
 		return book, err
 	}
+	// Opening a named pipe can block ffprobe while it waits for a writer.
+	if filepath.Ext(audioPath) == ".mp3" && !info.Mode().IsRegular() {
+		return book, errNonRegularMP3
+	}
 
 	duration, cached := cache.Lookup(relPath, info.Size(), info.ModTime())
 	// Caches written before errNoDuration existed can hold a zero for a broken
