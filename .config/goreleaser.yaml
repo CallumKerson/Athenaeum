@@ -5,6 +5,7 @@ before:
     - go mod tidy
 release:
   mode: keep-existing
+  replace_existing_artifacts: true
 builds:
   - main: ./cmd/athenaeum
     goos:
