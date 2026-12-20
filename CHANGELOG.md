@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.1](https://github.com/CallumKerson/Athenaeum/compare/v2.5.0...v2.5.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* make release publishing retryable ([#367](https://github.com/CallumKerson/Athenaeum/issues/367)) ([640ca3c](https://github.com/CallumKerson/Athenaeum/commit/640ca3c32bfa20135966f01990f7ac1c21c421bc))
+
 ## [2.5.0](https://github.com/CallumKerson/Athenaeum/compare/v2.4.1...v2.5.0) (2026-12-18)
 
 
