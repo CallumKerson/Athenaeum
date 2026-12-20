@@ -63,7 +63,7 @@ jobs:
         run: ./.github/scripts/update-release-prs.sh
   goreleaser:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     needs: release-please
     if: ${{ needs.release-please.outputs.releases_created == 'true' }}
     permissions:
