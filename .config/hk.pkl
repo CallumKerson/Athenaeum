@@ -1,7 +1,7 @@
 amends "hk:/Config.pkl"
 import "hk:/Builtins.pkl"
 
-min_hk_version = "2.12.0"
+min_hk_version = "2.18.0"
 
 // mise verifies its lockfile and sidecar locks by digest, so formatting them breaks `mise install --locked`.
 // release-please writes CHANGELOG.md, whose commit hashes typos reads as misspellings, and LICENSE is fixed legal text.
@@ -10,7 +10,7 @@ exclude = List(".config/mise.lock", ".config/mise/locks", "CHANGELOG.md", "LICEN
 local fast_linters = new Mapping<String, Step> {
     ["gomodtidy"] = Builtins.gomod_tidy
     ["gofmt"] = Builtins.go_fmt
-    ["jactionlint"] = Builtins.jactionlint
+    ["arbitre"] = Builtins.arbitre
     ["rumdl"] = Builtins.rumdl
     ["oxfmt"] = (Builtins.oxfmt) {
         check = "oxfmt --no-error-on-unmatched-pattern --check {{ files }}"
