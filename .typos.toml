@@ -1,0 +1,3 @@
+[default.extend-words]
+# jdx/arbitre, the GitHub Actions linter
+arbitre = "arbitre"
