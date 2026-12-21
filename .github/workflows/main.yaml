@@ -14,7 +14,7 @@ concurrency:
 
 env:
   # renovate: datasource=github-releases depName=goreleaser/goreleaser
-  GORELEASER_VERSION: v2.20.5
+  GORELEASER_VERSION: v2.20.6
 
 jobs:
   ci:
