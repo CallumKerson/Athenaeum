@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.2](https://github.com/CallumKerson/Athenaeum/compare/v2.5.1...v2.5.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/image to v0.49.0 ([#384](https://github.com/CallumKerson/Athenaeum/issues/384)) ([9cfa732](https://github.com/CallumKerson/Athenaeum/commit/9cfa73293783f26c2372a3a623d99f43befda827))
+
 ## [2.5.1](https://github.com/CallumKerson/Athenaeum/compare/v2.5.0...v2.5.1) (2026-12-20)
 
 
