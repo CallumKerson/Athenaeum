@@ -213,7 +213,7 @@ backend = "npm:oxfmt"
 specifiers = ["0.75.0"]
 
 [[tools.rumdl]]
-version = "0.3.11"
+version = "v0.3.11"
 backend = "aqua:rvben/rumdl"
 specifiers = ["v0.3.11"]
 
