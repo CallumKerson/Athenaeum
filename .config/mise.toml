@@ -7,7 +7,7 @@ arbitre = "3.1.0"
 shellcheck = "0.12.0"
 typos = "1.53.0"
 rumdl = "v0.4.3"
-oxfmt = { depends = "aube", "version" = "0.75.0" }
+oxfmt = { depends = "aube", "version" = "0.84.0" }
 aube = "v2.13.0"
 
 [task_config]
